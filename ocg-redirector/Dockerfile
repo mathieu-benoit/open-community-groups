@@ -1,5 +1,5 @@
 # Build redirector
-FROM dhi.io/rust:1.95-alpine3.23-dev AS builder
+FROM dhi.io/rust:1.95.0-alpine3.23-sfw-dev AS builder
 RUN apk --no-cache add musl-dev perl make
 WORKDIR /ocg
 COPY Cargo.* ./
@@ -12,5 +12,5 @@ RUN cargo build --locked --release
 
 # Final stage
 FROM dhi.io/static:20260413-alpine3.23
-WORKDIR /home/ocg
+#WORKDIR /home/ocg --> is this needed anymore?
 COPY --from=builder /ocg/target/release/ocg-redirector /usr/local/bin
