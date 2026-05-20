@@ -1,5 +1,5 @@
 # Build server
-FROM rust:1.95.0-alpine3.23 AS builder
+FROM dhi.io/rust:1.95.0-alpine3.23-sfw-dev AS builder
 ARG OCG_COMMIT_SHA
 ENV OCG_COMMIT_SHA=$OCG_COMMIT_SHA
 RUN apk --no-cache add musl-dev perl make
@@ -13,9 +13,17 @@ COPY ocg-server ocg-server
 WORKDIR /ocg/ocg-server
 RUN cargo build --locked --release
 
+FROM dhi.io/rust:1.95.0-alpine3.23-sfw-dev AS runtime-deps
+RUN apk --no-cache add postgresql17-client && \
+    addgroup -S ocg && adduser -S ocg -G ocg
+
 # Final stage
-FROM alpine:3.23.4
-RUN apk --no-cache add ca-certificates postgresql17-client && addgroup -S ocg && adduser -S ocg -G ocg
-USER ocg
+FROM dhi.io/static:20260413-alpine3.23
+COPY --from=runtime-deps /etc/passwd /etc/passwd
+COPY --from=runtime-deps /etc/group /etc/group
+COPY --from=runtime-deps /usr/lib/postgresql17 /usr/lib/postgresql17
+COPY --from=runtime-deps /usr/bin/psql* /usr/bin/
+COPY --from=runtime-deps /usr/bin/pg* /usr/bin/
+COPY --from=builder --chown=ocg:ocg /ocg/target/release/ocg-server /usr/local/bin
 WORKDIR /home/ocg
-COPY --from=builder /ocg/target/release/ocg-server /usr/local/bin
+USER ocg
